@@ -1,10 +1,11 @@
+// Load environment configurations from .env BEFORE any other module is
+// evaluated. ES module imports are hoisted, so dbController (which reads the
+// DB config at module load) must run after dotenv has populated process.env.
+import "dotenv/config";
+
 import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
-import dotenv from "dotenv";
-
-// Load environment configurations from .env
-dotenv.config();
 
 import {
   getOeuvres,

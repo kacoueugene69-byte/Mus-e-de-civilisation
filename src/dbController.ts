@@ -61,22 +61,28 @@ interface DBState {
   visits?: Visit[];
 }
 
+// Default seed used when no local database file exists yet. Populated from the
+// frontend's initial datasets so a fresh install isn't empty.
+function buildSeedState(): DBState {
+  return {
+    oeuvres: INITIAL_OEUVRES,
+    ethnies: INITIAL_ETHNIES,
+    emplacements: INITIAL_EMPLACEMENTS,
+    tickets: INITIAL_TICKETS,
+    comments: INITIAL_COMMENTAIRES,
+    actualites: INITIAL_ACTUALITES,
+    users: [
+      { email: 'admin@musee-ci.ci', mot_passe: 'admin123', role: 'administrateur' },
+      { email: 'visiteur@musee-ci.ci', mot_passe: 'visiteur123', role: 'visiteur' }
+    ],
+    visits: INITIAL_VISITS
+  };
+}
+
 // Seed or load local JSON database
 function loadLocalDB(): DBState {
   if (!fs.existsSync(fallbackFilePath)) {
-    const defaultState: DBState = {
-      oeuvres: [],
-      ethnies: [],
-      emplacements: [],
-      tickets: [],
-      comments: [],
-      actualites: [],
-      users: [
-        { email: 'admin@musee-ci.ci', mot_passe: 'admin123', role: 'administrateur' },
-        { email: 'visiteur@musee-ci.ci', mot_passe: 'visiteur123', role: 'visiteur' }
-      ],
-      visits: INITIAL_VISITS
-    };
+    const defaultState: DBState = buildSeedState();
     fs.mkdirSync(path.dirname(fallbackFilePath), { recursive: true });
     fs.writeFileSync(fallbackFilePath, JSON.stringify(defaultState, null, 2), 'utf-8');
     return defaultState;
@@ -91,19 +97,7 @@ function loadLocalDB(): DBState {
     return parsed;
   } catch (err) {
     console.error('Erreur lors du chargement de la base locale JSON, re-génération:', err);
-    return {
-      oeuvres: [],
-      ethnies: [],
-      emplacements: [],
-      tickets: [],
-      comments: [],
-      actualites: [],
-      users: [
-        { email: 'admin@musee-ci.ci', mot_passe: 'admin123', role: 'administrateur' },
-        { email: 'visiteur@musee-ci.ci', mot_passe: 'visiteur123', role: 'visiteur' }
-      ],
-      visits: INITIAL_VISITS
-    };
+    return buildSeedState();
   }
 }
 
@@ -128,7 +122,17 @@ export async function getOeuvres(): Promise<Oeuvre[]> {
   return loadLocalDB().oeuvres;
 }
 
-export async function saveOeuvre(o: Omit<Oeuvre, 'id_oeuvre'> & { id_oeuvre?: number }): Promise<Oeuvre> {
+export async function saveOeuvre(input: Omit<Oeuvre, 'id_oeuvre'> & { id_oeuvre?: number }): Promise<Oeuvre> {
+  // The frontend admin form uses lowercase field names (image_2d / modele_3d)
+  // while the canonical schema uses image_2D / modele_3D. Normalize both casings
+  // so the data persists regardless of which the client sends.
+  const o = {
+    ...input,
+    image_2D: input.image_2D ?? input.image_2d ?? '',
+    image_2d: input.image_2d ?? input.image_2D ?? '',
+    modele_3D: input.modele_3D ?? input.modele_3d ?? '',
+    modele_3d: input.modele_3d ?? input.modele_3D ?? '',
+  };
   if (!useLocalFallback && pool) {
     try {
       if (o.id_oeuvre) {
