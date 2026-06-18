@@ -12,6 +12,7 @@ interface VirtualTourProps {
   oeuvres: Oeuvre[];
   ethnies: Ethnie[];
   initialActiveOeuvre?: Oeuvre | null;
+  onLogVisit?: (nom_oeuvre: string) => void | Promise<void>;
 }
 
 // Custom defined hotspot checkpoints for iconic specimens
@@ -42,7 +43,7 @@ const STATUES_HOTSPOTS: Record<number, Hotspot[]> = {
   ]
 };
 
-export default function VirtualTour({ oeuvres, ethnies, initialActiveOeuvre }: VirtualTourProps) {
+export default function VirtualTour({ oeuvres, ethnies, initialActiveOeuvre, onLogVisit }: VirtualTourProps) {
   
   // Select active artwork to view in 3D orbit
   const [activeOeuvre, setActiveOeuvre] = useState<Oeuvre | null>(oeuvres[0] || null);
@@ -55,6 +56,13 @@ export default function VirtualTour({ oeuvres, ethnies, initialActiveOeuvre }: V
       setActiveOeuvre(oeuvres[0]);
     }
   }, [initialActiveOeuvre, oeuvres, activeOeuvre]);
+
+  // Record an audit visit each time the visitor focuses a new artwork in the tour
+  useEffect(() => {
+    if (activeOeuvre && onLogVisit) {
+      onLogVisit(activeOeuvre.nom);
+    }
+  }, [activeOeuvre, onLogVisit]);
 
   // Orbit rotation degree simulation
   const [rotation, setRotation] = useState(0);
